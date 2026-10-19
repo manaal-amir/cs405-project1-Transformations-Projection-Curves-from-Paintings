@@ -18,41 +18,104 @@
  * No maths libraries (no gl-matrix, no Three.js). Tests: tests/mat4.test.js
  */
 import { todo } from './todo.js';
+import { sub, cross, dot, normalize } from './vec3.js';
 
 /* ------------------------------------------------------------- Part A ---- */
 
 /** The 4×4 identity. */
-export function identity() { return todo('mat4.identity'); }
+export function identity() { return new Float32Array([
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+    0, 0, 0, 1,
+  ]); }
 
 /** A · B (apply B first, then A). Must not modify a or b. */
-export function multiply(a, b) { return todo('mat4.multiply'); }
+export function multiply(a, b) { 
+  const out = new Float32Array(16);
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) {
+        s += a[k * 4 + r] * b[c * 4 + k];   // ← was A[...] * B[...]
+      }
+      out[c * 4 + r] = s;
+    }
+  }
+  return out;}
 
 /** Translation by (tx, ty, tz). */
-export function translate(tx, ty, tz) { return todo('mat4.translate'); }
+export function translate(tx, ty, tz) { const m = identity();
+  m[12] = tx; m[13] = ty; m[14] = tz;
+  return m; }
 
 /** Rotation by `rad` about the x axis. */
-export function rotateX(rad) { return todo('mat4.rotateX'); }
+export function rotateX(rad) { const c = Math.cos(rad), s = Math.sin(rad);
+  // column 1 = (0, c, s, 0); column 2 = (0, -s, c, 0)
+  const m = identity();
+  m[5] = c;  m[6] = s;
+  m[9] = -s; m[10] = c;
+  return m; }
 
 /** Rotation by `rad` about the y axis. */
-export function rotateY(rad) { return todo('mat4.rotateY'); }
+export function rotateY(rad) { const c = Math.cos(rad), s = Math.sin(rad);
+  // column 0 = (c, 0, -s, 0); column 2 = (s, 0, c, 0)
+  const m = identity();
+  m[0] = c;  m[2] = -s;
+  m[8] = s;  m[10] = c;
+  return m; }
 
 /** Rotation by `rad` about the z axis. */
-export function rotateZ(rad) { return todo('mat4.rotateZ'); }
+export function rotateZ(rad) { const c = Math.cos(rad), s = Math.sin(rad);
+  // column 0 = (c, s, 0, 0); column 1 = (-s, c, 0, 0)
+  const m = identity();
+  m[0] = c;  m[1] = s;
+  m[4] = -s; m[5] = c;
+  return m; }
 
 /** Non-uniform scale by (sx, sy, sz). */
-export function scale(sx, sy, sz) { return todo('mat4.scale'); }
+export function scale(sx, sy, sz) { const m = identity();
+  m[0] = sx; m[5] = sy; m[10] = sz;
+  return m; }
 
 /** Mᵀ */
-export function transpose(m) { return todo('mat4.transpose'); }
+export function transpose(m) {const out = new Float32Array(16);
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      out[c * 4 + r] = m[r * 4 + c];
+    }
+  }
+  return out; }
 
 /**
  * Inverse of a RIGID transform M = T·R (rotation + translation only, no scale).
  * Do not write a general 4×4 inverse: use the structure (Week 3).
  */
-export function invertRigid(m) { return todo('mat4.invertRigid'); }
+export function invertRigid(m) { // m = [R | t; 0 0 0 1] with R orthonormal.
+  // inverse = [Rᵀ | -Rᵀ t; 0 0 0 1]
+  const tx = m[12], ty = m[13], tz = m[14];
+  const out = new Float32Array(16);
+  // Rᵀ: out[c*4 + r] = m[r*4 + c] for the 3x3 block
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      out[c * 4 + r] = m[r * 4 + c];
+    }}
+  // new translation = -Rᵀ · t
+  out[12] = -(out[0] * tx + out[4] * ty + out[8]  * tz);
+  out[13] = -(out[1] * tx + out[5] * ty + out[9]  * tz);
+  out[14] = -(out[2] * tx + out[6] * ty + out[10] * tz);
+  out[15] = 1;
+  return out; }
 
 /** M · v for a 4-component v = [x, y, z, w]; returns [x', y', z', w']. */
-export function transformVec4(m, v) { return todo('mat4.transformVec4'); }
+export function transformVec4(m, v) { // v is [x, y, z, w]; returns [x', y', z', w'] as plain array
+  const x = v[0], y = v[1], z = v[2], w = v[3];
+  return [
+    m[0] * x + m[4] * y + m[8]  * z + m[12] * w,
+    m[1] * x + m[5] * y + m[9]  * z + m[13] * w,
+    m[2] * x + m[6] * y + m[10] * z + m[14] * w,
+    m[3] * x + m[7] * y + m[11] * z + m[15] * w,
+  ]; }
 
 /* ------------------------------------------------------------- Part C ---- */
 
@@ -62,21 +125,54 @@ export function transformVec4(m, v) { return todo('mat4.transformVec4'); }
  * Must stay finite when `up` is parallel to the view direction — handle it.
  * eye, target, up: [x, y, z]
  */
-export function lookAt(eye, target, up) { return todo('mat4.lookAt'); }
+export function lookAt(eye, target, up) { // Handle degenerate up (parallel to view direction)
+  let f = normalize(sub(target, eye));
+  let s = cross(f, up);
+  if (Math.hypot(s[0], s[1], s[2]) < 1e-6) {
+    // nudge up
+    const nudge = [up[0] + 1e-3, up[1], up[2] + 1e-3];
+    s = cross(f, nudge);
+  }
+  s = normalize(s);
+  const u = cross(s, f);
+
+  // View matrix columns: [s, u, -f]  and translation = -(col · eye)
+  const m = new Float32Array(16);
+  m[0] = s[0];  m[4] = s[1];  m[8]  = s[2];  m[12] = -dot(s, eye);
+  m[1] = u[0];  m[5] = u[1];  m[9]  = u[2];  m[13] = -dot(u, eye);
+  m[2] = -f[0]; m[6] = -f[1]; m[10] = -f[2]; m[14] =  dot(f, eye);
+  m[3] = 0; m[7] = 0; m[11] = 0; m[15] = 1;
+  return m; }
 
 /**
  * Perspective projection for WebGPU (depth z ∈ [0, 1]).
  * fovY: vertical field of view in radians; aspect = width / height;
  * near, far: positive distances along −z.
  */
-export function perspective(fovY, aspect, near, far) { return todo('mat4.perspective'); }
+export function perspective(fovY, aspect, near, far) { const f = 1 / Math.tan(fovY / 2);
+  const m = new Float32Array(16);
+  m[0]  = f / aspect;
+  m[5]  = f;
+  m[10] = far / (near - far);
+  m[11] = -1;
+  m[14] = (near * far) / (near - far);
+  // m[15] = 0 already
+  return m; }
 
 /**
  * Orthographic projection for WebGPU (depth z ∈ [0, 1]) of the box
  * x ∈ [left, right], y ∈ [bottom, top], z ∈ [−near, −far] in view space.
  */
 export function orthographic(left, right, bottom, top, near, far) {
-  return todo('mat4.orthographic');
+  const m = new Float32Array(16);
+  m[0]  =  2 / (right - left);
+  m[5]  =  2 / (top - bottom);
+  m[10] = -1 / (far - near);
+  m[12] = -(right + left) / (right - left);
+  m[13] = -(top + bottom) / (top - bottom);
+  m[14] = -near / (far - near);
+  m[15] =  1;
+  return m;;
 }
 
 /* ------------------------------------------------- provided (not graded) - */

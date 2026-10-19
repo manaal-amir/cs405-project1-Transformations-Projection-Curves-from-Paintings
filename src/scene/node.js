@@ -40,7 +40,10 @@ export class SceneNode {
    * @param {Float32Array} [parentWorld]  world matrix of the parent (identity for the root)
    */
   updateWorld(parentWorld) {
-    return todo('SceneNode.updateWorld');
+    const pw = parentWorld || mat4.identity();
+  this.world = mat4.multiply(pw, this.local);
+  for (const c of this.children) c.updateWorld(this.world);
+  return this.world;
   }
 
   /** Visit this node and all descendants depth-first: fn(node, depth). */

@@ -16,6 +16,7 @@ import { Stats } from './ui/stats.js';
 import { attachPointer } from './ui/input.js';
 import { PAINTINGS, DEFAULT_PAINTING, paintingURL } from './config.js';
 import * as mat4 from './math/mat4.js';
+import * as vec3 from './math/vec3.js';
 
 async function main() {
   const canvas = document.getElementById('gfx');
@@ -45,23 +46,66 @@ async function main() {
     });
 
   const camera = createCamera();
+
+  // --- Part C: Orbit parameters ---
+  camera.radius = 3.5;
+  camera.theta = 0.0;
+  camera.phi = Math.PI / 2;
+
+  function updateOrbit() {
+    // Spherical to Cartesian: eye = target + radius * (sin(phi)sin(theta), cos(phi), sin(phi)cos(theta))
+    camera.eye = [
+      camera.target[0] + camera.radius * Math.sin(camera.phi) * Math.sin(camera.theta),
+      camera.target[1] + camera.radius * Math.cos(camera.phi),
+      camera.target[2] + camera.radius * Math.sin(camera.phi) * Math.cos(camera.theta),
+    ];
+  }
+  updateOrbit();
+
   const cf = panel.folder('Camera');
   const camStatus = cf.text('');
   cf.select('projection', ['perspective', 'orthographic'], camera.projection, (v) => (camera.projection = v));
-  const camReadout = cf.text('');
+  cf.slider('Radius', camera, 'radius', 2, 20, 0.1, updateOrbit);
+  cf.slider('Yaw (θ)', camera, 'theta', -Math.PI, Math.PI, 0.01, updateOrbit);
+  cf.slider('Pitch (φ)', camera, 'phi', 0.1, Math.PI - 0.1, 0.01, updateOrbit);
 
+  cf.button('Match Painting Camera', () => {
+    camera.radius = 3.5;
+    camera.theta = 0.0;
+    camera.phi = Math.PI / 2 - 0.05;
+    updateOrbit();
+  });
+
+  const camReadout = cf.text('');
   const scene = createScene({ gpu, renderer, painting, panel });
 
   const vf = panel.folder('View');
-  vf.button('reset', () => { Object.assign(camera, createCamera()); scene.reset(); });
+  vf.button('reset', () => {
+    Object.assign(camera, createCamera());
+    camera.radius = 5.5;
+    camera.theta = 0.0;
+    camera.phi = Math.PI / 2;
+    updateOrbit();
+    scene.reset();
+  });
   vf.note(gpu.encodeSRGB ? 'sRGB: encoded in shader (fallback)' : 'sRGB: canvas -srgb view');
 
   /* -------------- input --------------- */
   attachPointer(canvas, {
-    // TODO (Part C): orbit the camera on drag, zoom on wheel.
+    drag(e) {
+      if (e.buttons === 1) {
+        camera.theta -= e.movementX * 0.01;
+        camera.phi -= e.movementY * 0.01;
+        camera.phi = Math.max(0.1, Math.min(Math.PI - 0.1, camera.phi));
+        updateOrbit();
+      }
+    },
+    wheel(e) {
+      camera.radius += e.deltaY * 0.01;
+      camera.radius = Math.max(2, Math.min(20, camera.radius));
+      updateOrbit();
+    },
     // TODO (Part D): pick / drag control points on the painting.
-    drag(e) {},
-    wheel(e) {},
   });
 
   /* ------------ render loop ----------- */

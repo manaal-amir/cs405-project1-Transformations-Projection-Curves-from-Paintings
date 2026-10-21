@@ -133,7 +133,7 @@ export function createScene({ gpu, renderer, painting, panel }) {
 
   // The post is an independent object, with a lantern and flame hierarchy.
   const post = new SceneNode('MooringPost',
-    mat4.multiply(mat4.translate(-0.71, -0.08, 0.33), mat4.scale(0.06, 0.40, 0.06))
+    mat4.multiply(mat4.translate(-0.71, -0.08, 0.09), mat4.scale(0.06, 0.40, 0.06))
   );
   root.addChild(post);
 
@@ -143,19 +143,19 @@ export function createScene({ gpu, renderer, painting, panel }) {
   post.addChild(lantern);
 
   const flame = new SceneNode('Flame',
-    mat4.multiply(mat4.translate(0, 0.75, 0.33), mat4.scale(0.5, 0.5, 0.5))
+    mat4.multiply(mat4.translate(0, 0.75, 0.09), mat4.scale(0.5, 0.5, 0.5))
   );
   lantern.addChild(flame);
 
   // Rope is separate from the post so it is not affected by the post's scale.
   const rope = new SceneNode('Rope',
-    mat4.multiply(mat4.translate(-0.45, -0.2, 0.33), mat4.scale(0.45, 0.018, 0.018))
+    mat4.multiply(mat4.translate(-0.45, -0.2, 0.09), mat4.scale(0.45, 0.018, 0.018))
   );
   root.addChild(rope);
 
   // Boat is in front of the painting and carries its oar as a child.
   const boat = new SceneNode('Boat',
-    mat4.multiply(mat4.translate(-0.02, -0.2, 0.33), mat4.scale(0.40, 0.10, 0.16))
+    mat4.multiply(mat4.translate(-0.02, -0.2, 0.09), mat4.scale(0.40, 0.10, 0.16))
   );
   root.addChild(boat);
 

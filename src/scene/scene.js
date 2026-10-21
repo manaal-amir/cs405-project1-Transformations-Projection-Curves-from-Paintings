@@ -78,8 +78,9 @@ export function createScene({ gpu, renderer, painting, panel }) {
     rope:    new Mesh(gpu, cubeData, [0.60, 0.45, 0.28]), // rope
     boat:    new Mesh(gpu, cubeData, [0.30, 0.42, 0.55]), // hull blue-grey
     oar:     new Mesh(gpu, cubeData, [0.55, 0.35, 0.20]), // wood
-        orangeCrate: new Mesh(gpu, cubeData, [0.85, 0.45, 0.20]),
+    orangeCrate: new Mesh(gpu, cubeData, [0.85, 0.45, 0.20]),
     purpleCrate: new Mesh(gpu, cubeData, [0.55, 0.35, 0.75]),
+    blueCrate: new Mesh(gpu, cubeData, [0.20, 0.65, 0.80]), 
   };
 
   // Node colour lookup for the debug axes
@@ -116,6 +117,11 @@ export function createScene({ gpu, renderer, painting, panel }) {
     mat4.multiply(mat4.translate(-0.6, -0.67, 0.3), mat4.multiply(mat4.rotateY(0.3), mat4.scale(0.25, 0.20, 0.25)))
   );
   root.addChild(crateOrange);
+
+    const crateBlue = new SceneNode('BlueCrate',
+    mat4.multiply(mat4.translate(-0.28, -0.67, 0.33), mat4.multiply(mat4.rotateY(-0.4), mat4.scale(0.25, 0.20, 0.25)))
+  );
+  root.addChild(crateBlue);
 
   // Child: Purple Crate resting on top
   // Because it's a child of the orange crate, we just translate it UP by its own height (0.20)
@@ -211,6 +217,7 @@ export function createScene({ gpu, renderer, painting, panel }) {
   // Which mesh goes with which node
   const nodeMeshes = {
     OrangeCrate: meshes.orangeCrate,
+    BlueCrate: meshes.blueCrate,
     PurpleCrate: meshes.purpleCrate,
     Quay: meshes.quay,
     MooringPost: meshes.post,
@@ -290,7 +297,7 @@ export function createScene({ gpu, renderer, painting, panel }) {
         mesh.draw(pass, mvp, model, renderer);
       };
       drawPartA(crates.a1, modelA1);
-      drawPartA(crates.a2, modelA2);
+      //drawPartA(crates.a2, modelA2);
       //drawPartA(crates.a3, this._modelA3 || buildA3Model(state.useSRT));
 
       // --- Part B tree: one draw per node that has a mesh

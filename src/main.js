@@ -47,6 +47,13 @@ async function main() {
 
   const camera = createCamera();
 
+    // --- Part C: Inspection Camera
+  const inspectionCamera = createCamera();
+  inspectionCamera.eye = [4.0, 2.0, 8.0];
+  inspectionCamera.target = [0, 0, 0];
+  inspectionCamera.fovY = Math.PI / 3;
+    const camState = { inspection: false };
+
   // --- Part C: Orbit parameters ---
   camera.radius = 3.5;
   camera.theta = 0.0;
@@ -64,11 +71,13 @@ async function main() {
 
   const cf = panel.folder('Camera');
   const camStatus = cf.text('');
+  
   cf.select('projection', ['perspective', 'orthographic'], camera.projection, (v) => (camera.projection = v));
   cf.slider('Radius', camera, 'radius', 2, 20, 0.1, updateOrbit);
   cf.slider('Yaw (θ)', camera, 'theta', -Math.PI, Math.PI, 0.01, updateOrbit);
   cf.slider('Pitch (φ)', camera, 'phi', 0.1, Math.PI - 0.1, 0.01, updateOrbit);
-
+  
+    cf.toggle('Inspection Camera View', camState, 'inspection');
   cf.button('Match Painting Camera', () => {
     camera.radius = 3.5;
     camera.theta = 0.0;
@@ -77,8 +86,12 @@ async function main() {
   });
 
   const camReadout = cf.text('');
+  
+  // Create scene FIRST
   const scene = createScene({ gpu, renderer, painting, panel });
-
+  
+  // THEN add the frustum toggle
+  cf.toggle('Draw Frustum', scene.state, 'drawFrustum');
   const vf = panel.folder('View');
   vf.button('reset', () => {
     Object.assign(camera, createCamera());
@@ -91,22 +104,44 @@ async function main() {
   vf.note(gpu.encodeSRGB ? 'sRGB: encoded in shader (fallback)' : 'sRGB: canvas -srgb view');
 
   /* -------------- input --------------- */
-  attachPointer(canvas, {
-    drag(e) {
-      if (e.buttons === 1) {
-        camera.theta -= e.movementX * 0.01;
-        camera.phi -= e.movementY * 0.01;
-        camera.phi = Math.max(0.1, Math.min(Math.PI - 0.1, camera.phi));
-        updateOrbit();
-      }
-    },
-    wheel(e) {
-      camera.radius += e.deltaY * 0.01;
-      camera.radius = Math.max(2, Math.min(20, camera.radius));
-      updateOrbit();
-    },
-    // TODO (Part D): pick / drag control points on the painting.
+    // --- Custom Mouse Controls
+  let isDragging = false;
+  let lastMouseX = 0;
+  let lastMouseY = 0;
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (camState.inspection) return;
+    isDragging = true;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
   });
+
+  window.addEventListener('mouseup', () => {
+    isDragging = false;
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!isDragging || camState.inspection) return;
+    
+    const dx = e.clientX - lastMouseX;
+    const dy = e.clientY - lastMouseY;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+
+    camera.theta -= dx * 0.01;
+    camera.phi -= dy * 0.01;
+    camera.phi = Math.max(0.1, Math.min(Math.PI - 0.1, camera.phi));
+    updateOrbit();
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    if (camState.inspection) return;
+    const delta = e.deltaY || 0;
+    camera.radius = Math.max(2, Math.min(20, camera.radius + delta * 0.005));
+    updateOrbit();
+  });
+    // TODO (Part D): pick / drag control points on the painting.
+
 
   /* ------------ render loop ----------- */
   let last = performance.now();
@@ -118,7 +153,11 @@ async function main() {
     scene.update(dt, now / 1000);
 
     const aspect = canvas.width / canvas.height;
-    const vp = viewProjection(camera, aspect, painting.aspect);
+    const activeCamera = camState.inspection ? inspectionCamera : camera;
+    const vp = viewProjection(activeCamera, aspect, painting.aspect);
+    
+    // We also need the main camera's view matrix to draw the frustum
+    const mainVp = viewProjection(camera, aspect, painting.aspect);
     camStatus.set(vp.fallback
       ? `PLACEHOLDER view (no camera yet)\n${vp.missing}`
       : `camera: P · V (${camera.projection})`);
@@ -129,10 +168,10 @@ async function main() {
       `fovY ${(camera.fovY * 180 / Math.PI).toFixed(1)}°  near ${camera.near}  far ${camera.far}`
     );
 
-    const paintingMVP = vp.fallback ? vp.matrix : mat4.multiply(vp.matrix, painting.model);
+        const paintingMVP = vp.fallback ? vp.matrix : mat4.multiply(vp.matrix, painting.model);
     renderer.render((pass) => {
       painting.draw(pass, paintingMVP, renderer);
-      scene.draw(pass, vp.matrix);
+      scene.draw(pass, vp.matrix, camera, mainVp.matrix); // <-- Pass the camera and its VP matrix
     });
 
     stats.end(renderer.stats);

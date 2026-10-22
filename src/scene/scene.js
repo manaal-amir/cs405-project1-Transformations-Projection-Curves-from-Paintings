@@ -44,6 +44,7 @@ export function createScene({ gpu, renderer, painting, panel }) {
     animateBoat:    true,
     // B — used for the on-screen leaf readout
     showLeafWorld: true,
+    drawFrustum: false,
   };
 
   // ===================== Part A meshes & fixed models =====================
@@ -110,6 +111,7 @@ export function createScene({ gpu, renderer, painting, panel }) {
   const axisX = new Mesh(gpu, cubeData, [1, 0, 0]); // Red
   const axisY = new Mesh(gpu, cubeData, [0, 1, 0]); // Green
   const axisZ = new Mesh(gpu, cubeData, [0, 0, 1]); // Blue
+  const cameraBody = new Mesh(gpu, cubeData, [1, 1, 1]); // White cube for camera
   const root = new SceneNode('Root', mat4.identity());
 
     // Parent: Orange Crate
@@ -290,57 +292,109 @@ export function createScene({ gpu, renderer, painting, panel }) {
       }
     },
 
-    draw(pass, viewProj) {
-      // --- Part A meshes
-      const drawPartA = (mesh, model) => {
-        const mvp = mat4.multiply(viewProj, model);
-        mesh.draw(pass, mvp, model, renderer);
-      };
-      drawPartA(crates.a1, modelA1);
-      //drawPartA(crates.a2, modelA2);
-      //drawPartA(crates.a3, this._modelA3 || buildA3Model(state.useSRT));
+          draw(pass, viewProj, mainCamera, mainCameraVP) {
+        // --- Part A meshes
+        const drawPartA = (mesh, model) => {
+          const mvp = mat4.multiply(viewProj, model);
+          mesh.draw(pass, mvp, model, renderer);
+        };
+        drawPartA(crates.a1, modelA1);
 
-      // --- Part B tree: one draw per node that has a mesh
-      root.traverse((node) => {
-        const mesh = nodeMeshes[node.name];
-        if (!mesh) return;
-        const mvp = mat4.multiply(viewProj, node.world);
-        mesh.draw(pass, mvp, node.world, renderer);
-      });
-
-            // --- Debug axes
-      if (state.debugAxes) {
+        // --- Part B tree: one draw per node that has a mesh
         root.traverse((node) => {
-          if (node.name === 'Root') return;
-
-          const w = node.world;
-          const lenX = Math.hypot(w[0], w[1], w[2]) || 1;
-          const lenY = Math.hypot(w[4], w[5], w[6]) || 1;
-          const lenZ = Math.hypot(w[8], w[9], w[10]) || 1;
-
-          const rot = new Float32Array([
-            w[0] / lenX, w[1] / lenX, w[2] / lenX, 0,
-            w[4] / lenY, w[5] / lenY, w[6] / lenY, 0,
-            w[8] / lenZ, w[9] / lenZ, w[10] / lenZ, 0,
-            w[12],       w[13],       w[14],       1,
-          ]);
-
-          const axes = nodeAxes[node.name];
-
-          const drawAxis = (mesh, tx, ty, tz, sx, sy, sz) => {
-            const m = mat4.multiply(
-              rot,
-              mat4.multiply(mat4.translate(tx, ty, tz), mat4.scale(sx, sy, sz))
-            );
-            mesh.draw(pass, mat4.multiply(viewProj, m), m, renderer);
-          };
-
-          drawAxis(axes.x, 0.15, 0, 0,  0.3, 0.03, 0.03);
-          drawAxis(axes.y, 0, 0.15, 0,  0.03, 0.3, 0.03);
-          drawAxis(axes.z, 0, 0, 0.15,  0.03, 0.03, 0.3);
+          const mesh = nodeMeshes[node.name];
+          if (!mesh) return;
+          const mvp = mat4.multiply(viewProj, node.world);
+          mesh.draw(pass, mvp, node.world, renderer);
         });
-      }
-    },
+
+        // --- Debug axes
+        if (state.debugAxes) {
+          root.traverse((node) => {
+            if (node.name === 'Root') return;
+            const w = node.world;
+            const lenX = Math.hypot(w[0], w[1], w[2]) || 1;
+            const lenY = Math.hypot(w[4], w[5], w[6]) || 1;
+            const lenZ = Math.hypot(w[8], w[9], w[10]) || 1;
+
+            const rot = new Float32Array([
+              w[0] / lenX, w[1] / lenX, w[2] / lenX, 0,
+              w[4] / lenY, w[5] / lenY, w[6] / lenY, 0,
+              w[8] / lenZ, w[9] / lenZ, w[10] / lenZ, 0,
+              w[12],       w[13],       w[14],       1,
+            ]);
+
+            const axes = nodeAxes[node.name];
+            const drawAxis = (mesh, tx, ty, tz, sx, sy, sz) => {
+              const m = mat4.multiply(rot, mat4.multiply(mat4.translate(tx, ty, tz), mat4.scale(sx, sy, sz)));
+              mesh.draw(pass, mat4.multiply(viewProj, m), m, renderer);
+            };
+            drawAxis(axes.x, 0.15, 0, 0,  0.3, 0.03, 0.03);
+            drawAxis(axes.y, 0, 0.15, 0,  0.03, 0.3, 0.03);
+            drawAxis(axes.z, 0, 0, 0.15,  0.03, 0.03, 0.3);
+          });
+        }
+
+                // --- Part C: Frustum visualization
+        if (state.drawFrustum) {
+          const eye = mainCamera.eye;
+          const target = mainCamera.target;
+          const camMat = mat4.translate(eye[0], eye[1], eye[2]);
+          const smallCamMat = mat4.multiply(camMat, mat4.scale(0.2, 0.2, 0.2));
+          cameraBody.draw(pass, mat4.multiply(viewProj, smallCamMat), smallCamMat, renderer);
+
+        // Distance from eye to target — stop the frustum at the painting
+          const targetDist = Math.hypot(
+            mainCamera.target[0] - mainCamera.eye[0],
+            mainCamera.target[1] - mainCamera.eye[1],
+            mainCamera.target[2] - mainCamera.eye[2]
+          );
+          const dist = targetDist * 0.98; // slightly before the painting
+          const h = Math.tan(mainCamera.fovY / 2) * dist;
+          const w = h * 1.77;
+
+          // Direction vector from eye to target
+          const dir = [
+            target[0] - eye[0],
+            target[1] - eye[1],
+            target[2] - eye[2]
+          ];
+          const dLen = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+          dir[0] /= dLen; dir[1] /= dLen; dir[2] /= dLen;
+
+          // Right and Up vectors
+          const right = [dir[2], 0, -dir[0]]; // cross(dir, up)
+          const rLen = Math.hypot(right[0], right[1], right[2]) || 1;
+          right[0] /= rLen; right[1] /= rLen; right[2] /= rLen;
+          const up = [
+            right[1] * dir[2] - right[2] * dir[1],
+            right[2] * dir[0] - right[0] * dir[2],
+            right[0] * dir[1] - right[1] * dir[0]
+          ];
+
+          // Far corners
+          const cx = eye[0] + dir[0] * dist;
+          const cy = eye[1] + dir[1] * dist;
+          const cz = eye[2] + dir[2] * dist;
+
+          const corners = [
+            [cx - right[0]*w - up[0]*h, cy - right[1]*w - up[1]*h, cz - right[2]*w - up[2]*h],
+            [cx + right[0]*w - up[0]*h, cy + right[1]*w - up[1]*h, cz + right[2]*w - up[2]*h],
+            [cx + right[0]*w + up[0]*h, cy + right[1]*w + up[1]*h, cz + right[2]*w + up[2]*h],
+            [cx - right[0]*w + up[0]*h, cy - right[1]*w + up[1]*h, cz - right[2]*w + up[2]*h],
+          ];
+
+          const frustumLines = new Float32Array([
+            eye[0], eye[1], eye[2], ...corners[0],
+            eye[0], eye[1], eye[2], ...corners[1],
+            eye[0], eye[1], eye[2], ...corners[2],
+            eye[0], eye[1], eye[2], ...corners[3],
+          ]);
+          
+          const frustumMesh = new LineMesh(gpu, frustumLines, [0.2, 0.8, 1.0]);
+          frustumMesh.draw(pass, viewProj, renderer);
+        }
+      },
 
     reset() {
       // Part A

@@ -21,16 +21,30 @@
 import { todo } from '../math/todo.js';
 
 /** TODO (Part D): build the object above from your curve data. */
-export function curveToJSON(curve) {
-  return todo('curveToJSON');
+/**
+ * Curve export (Part D). Control points are in normalized painting coordinates:
+ * u, v ∈ [0, 1], origin top-left, v down. Returns an object you can JSON.stringify().
+ */
+export function curveToJSON(segments, paintingId = 'kabatas') {
+  return {
+    painting: paintingId,
+    format: 'normalized-uv',
+    segments: segments.map(seg => ({
+      p0: [seg[0][0], seg[0][1]],
+      p1: [seg[1][0], seg[1][1]],
+      p2: [seg[2][0], seg[2][1]],
+      p3: [seg[3][0], seg[3][1]],
+    })),
+  };
 }
 
-/** Provided: save any object as a .json download in the browser. */
-export function downloadJSON(obj, filename = 'curve.json') {
-  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+export function downloadJSON(data, filename = 'curve.json') {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = url;
   a.download = filename;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  URL.revokeObjectURL(url);
+
 }

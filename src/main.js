@@ -47,12 +47,12 @@ async function main() {
 
   const camera = createCamera();
 
-    // --- Part C: Inspection Camera
+  // --- Part C: Inspection Camera
   const inspectionCamera = createCamera();
   inspectionCamera.eye = [4.0, 2.0, 8.0];
   inspectionCamera.target = [0, 0, 0];
   inspectionCamera.fovY = Math.PI / 3;
-    const camState = { inspection: false };
+  const camState = { inspection: false };
 
   // --- Part C: Orbit parameters ---
   camera.radius = 3.5;
@@ -77,7 +77,7 @@ async function main() {
   cf.slider('Yaw (θ)', camera, 'theta', -Math.PI, Math.PI, 0.01, updateOrbit);
   cf.slider('Pitch (φ)', camera, 'phi', 0.1, Math.PI - 0.1, 0.01, updateOrbit);
   
-    cf.toggle('Inspection Camera View', camState, 'inspection');
+  cf.toggle('Inspection Camera View', camState, 'inspection');
   cf.button('Match Painting Camera', () => {
     camera.radius = 3.5;
     camera.theta = 0.0;
@@ -104,25 +104,156 @@ async function main() {
   vf.note(gpu.encodeSRGB ? 'sRGB: encoded in shader (fallback)' : 'sRGB: canvas -srgb view');
 
   /* -------------- input --------------- */
-    // --- Custom Mouse Controls
-  let isDragging = false;
+  // --- Custom Mouse Controls
+    // --- Custom Mouse Controls (uses proper 3D ray-plane intersection)
+  let isDraggingCam = false;
   let lastMouseX = 0;
   let lastMouseY = 0;
 
+  // Convert a canvas click to world-space (x, y, 0) on the painting plane
+  function screenToPlane(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    // NDC coords
+    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = -(((clientY - rect.top) / rect.height) * 2 - 1);
+
+    // Inverse of view-projection to get a ray from the camera
+    const aspect = canvas.width / canvas.height;
+    const vp = viewProjection(camera, aspect, painting.aspect);
+    // We need the inverse — but we don't have a full 4x4 inverse.
+    // Instead, use the "unproject near and far" trick via our mat4.
+
+    // The camera position is known. The ray direction can be computed
+    // by transforming (ndcX, ndcY, -1) forward through P·V, then subtracting eye.
+
+    // Compute forward ray in view space:
+    //   view-space ray = (ndcX * aspect * tan(fovY/2), ndcY * tan(fovY/2), -1)
+    const fovY = camera.fovY;
+    const tanHalf = Math.tan(fovY / 2);
+    const viewRay = [ ndcX * aspect * tanHalf, ndcY * tanHalf, -1.0 ];
+
+    // Rotate into world space using the camera basis.
+    // eye → target gives forward f; up = (0,1,0); right = cross(f, up); trueUp = cross(right, f)
+    const f = [
+      camera.target[0] - camera.eye[0],
+      camera.target[1] - camera.eye[1],
+      camera.target[2] - camera.eye[2],
+    ];
+    const flen = Math.hypot(f[0], f[1], f[2]) || 1;
+    f[0] /= flen; f[1] /= flen; f[2] /= flen;
+
+    const up = [0, 1, 0];
+    const right = [
+      f[1]*up[2] - f[2]*up[1],
+      f[2]*up[0] - f[0]*up[2],
+      f[0]*up[1] - f[1]*up[0],
+    ];
+    const rlen = Math.hypot(right[0], right[1], right[2]) || 1;
+    right[0] /= rlen; right[1] /= rlen; right[2] /= rlen;
+
+    const trueUp = [
+      right[1]*f[2] - right[2]*f[1],
+      right[2]*f[0] - right[0]*f[2],
+      right[0]*f[1] - right[1]*f[0],
+    ];
+
+    // World ray direction = right * viewRay.x + trueUp * viewRay.y - f * viewRay.z... wait,
+    // viewRay.z is -1 meaning "forward", so the world direction is:
+    //   dir = right * viewRay.x + trueUp * viewRay.y + f * (-viewRay.z)
+    //       = right * vx + trueUp * vy + f * 1
+    const vx = viewRay[0];
+    const vy = viewRay[1];
+    const dir = [
+      right[0]*vx + trueUp[0]*vy + f[0],
+      right[1]*vx + trueUp[1]*vy + f[1],
+      right[2]*vx + trueUp[2]*vy + f[2],
+    ];
+
+    // Ray: origin = eye, direction = dir.
+    // Plane: z = 0 (painting plane), normal = (0, 0, 1)
+    // Solve: eye.z + t * dir.z = 0  →  t = -eye.z / dir.z
+    if (Math.abs(dir[2]) < 1e-6) return null;
+    const t = -camera.eye[2] / dir[2];
+    if (t < 0) return null; // behind camera
+    return [
+      camera.eye[0] + dir[0]*t,
+      camera.eye[1] + dir[1]*t,
+      0,
+    ];
+  }
+
   canvas.addEventListener('mousedown', (e) => {
     if (camState.inspection) return;
-    isDragging = true;
-    lastMouseX = e.clientX;
-    lastMouseY = e.clientY;
+
+    const world = screenToPlane(e.clientX, e.clientY);
+    if (!world) {
+      isDraggingCam = true;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+      return;
+    }
+
+    // Find nearest control point in WORLD space
+    const aspect = painting.aspect;
+    let bestSeg = -1, bestPt = -1, bestDist = 0.15; // world units
+
+    for (let seg = 0; seg < scene.curveRenderer.segments.length; seg++) {
+      for (let pt = 0; pt < scene.curveRenderer.segments[seg].length; pt++) {
+        const [u, v] = scene.curveRenderer.segments[seg][pt];
+        const cx = (u * 2 - 1) * aspect;
+        const cy = (1 - v * 2);
+        const d = Math.hypot(cx - world[0], cy - world[1]);
+        if (d < bestDist) {
+          bestDist = d;
+          bestSeg = seg;
+          bestPt = pt;
+        }
+      }
+    }
+
+    if (bestSeg !== -1) {
+      scene.dragPoint = { seg: bestSeg, pt: bestPt };
+    } else {
+      isDraggingCam = true;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+    }
   });
 
   window.addEventListener('mouseup', () => {
-    isDragging = false;
+    isDraggingCam = false;
+    scene.dragPoint = null;
   });
 
   window.addEventListener('mousemove', (e) => {
-    if (!isDragging || camState.inspection) return;
-    
+    if (camState.inspection) return;
+
+    if (scene.dragPoint) {
+      const world = screenToPlane(e.clientX, e.clientY);
+      if (!world) return;
+
+      const aspect = painting.aspect;
+      let u = (world[0] / aspect + 1) * 0.5;
+      let v = (1 - world[1]) * 0.5;
+      u = Math.max(0, Math.min(1, u));
+      v = Math.max(0, Math.min(1, v));
+
+      const { seg, pt } = scene.dragPoint;
+      scene.curveRenderer.segments[seg][pt] = [u, v];
+
+      // Weld the joint so the piecewise curve stays C⁰ continuous
+      if (pt === 3 && seg < scene.curveRenderer.segments.length - 1) {
+        scene.curveRenderer.segments[seg + 1][0] = [u, v];
+      } else if (pt === 0 && seg > 0) {
+        scene.curveRenderer.segments[seg - 1][3] = [u, v];
+      }
+
+      scene.curveRenderer.update();
+      return;
+    }
+
+    if (!isDraggingCam) return;
+
     const dx = e.clientX - lastMouseX;
     const dy = e.clientY - lastMouseY;
     lastMouseX = e.clientX;
@@ -133,15 +264,16 @@ async function main() {
     camera.phi = Math.max(0.1, Math.min(Math.PI - 0.1, camera.phi));
     updateOrbit();
   });
-
+  // --- Scroll to zoom
   canvas.addEventListener('wheel', (e) => {
     if (camState.inspection) return;
+    e.preventDefault();
     const delta = e.deltaY || 0;
-    camera.radius = Math.max(2, Math.min(20, camera.radius + delta * 0.005));
+    const newRadius = camera.radius + delta * 0.005;
+    // Clamp to [2, 20] and guard against NaN
+    camera.radius = Math.max(2, Math.min(20, isFinite(newRadius) ? newRadius : camera.radius));
     updateOrbit();
-  });
-    // TODO (Part D): pick / drag control points on the painting.
-
+  }, { passive: false });
 
   /* ------------ render loop ----------- */
   let last = performance.now();
@@ -168,7 +300,7 @@ async function main() {
       `fovY ${(camera.fovY * 180 / Math.PI).toFixed(1)}°  near ${camera.near}  far ${camera.far}`
     );
 
-        const paintingMVP = vp.fallback ? vp.matrix : mat4.multiply(vp.matrix, painting.model);
+    const paintingMVP = vp.fallback ? vp.matrix : mat4.multiply(vp.matrix, painting.model);
     renderer.render((pass) => {
       painting.draw(pass, paintingMVP, renderer);
       scene.draw(pass, vp.matrix, camera, mainVp.matrix); // <-- Pass the camera and its VP matrix

@@ -44,8 +44,9 @@ export class LineMesh {
         constants: fragmentConstants(gpu),
       },
       primitive: { topology: 'line-list' },
-            depthStencil: {
-        format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'always', // <--- THIS MUST BE 'always'
+      depthStencil: {
+        format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'less-equal',
+    
       },
     });
 

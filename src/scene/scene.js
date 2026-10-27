@@ -2,10 +2,22 @@ import * as mat4 from '../math/mat4.js';
 import { cube } from './geometry.js';
 import { Mesh } from '../render/mesh.js';
 import { SceneNode } from './node.js';
-import { CurveRenderer } from './curves.js';
+import { CurveRenderer, DEFAULT_SHORELINE_SEGMENTS } from './curves.js';
 import { curveToJSON, downloadJSON } from './curveExport.js';
 import { LineMesh } from '../render/line.js';
 import { createHullMesh, createRibbonMesh } from './bonus.js';
+
+/** Largest mismatch between incoming and outgoing handle vectors over all joints (0 ⇒ exactly C¹). */
+function c1Error(segs) {
+  let m = 0;
+  for (let k = 0; k < segs.length - 1; k++) {
+    const a = segs[k], b = segs[k + 1];
+    m = Math.max(m, Math.hypot(
+      (a[3][0] - a[2][0]) - (b[1][0] - b[0][0]),
+      (a[3][1] - a[2][1]) - (b[1][1] - b[0][1])));
+  }
+  return m;
+}
 
 export function createScene({ gpu, renderer, painting, panel }) {
   const cubeData = cube();
@@ -13,7 +25,7 @@ export function createScene({ gpu, renderer, painting, panel }) {
   const state = {
     debugAxes: false,
     useSRT: false,
-a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
+    a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
     animateLantern: true,
     animateBoat: true,
     showLeafWorld: true,
@@ -23,25 +35,14 @@ a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
     showExtrude: false,
   };
 
-  // --- Part A: standalone objects (a1 = static green crate, a3 = slider-controlled)
+  // --- Part A: the slider-controlled violet crate (A.3). The other two Part A
+  // objects are the OrangeCrate and BlueCrate nodes in the tree below.
   const crates = {
-    //a1: new Mesh(gpu, cubeData, [0.30, 0.70, 0.35]),  // green
-    //a2: new Mesh(gpu, cubeData, [0.20, 0.65, 0.80]),  // blue
-    a3: new Mesh(gpu, cubeData, [0.60, 0.40, 0.90]),  // purple (UI)
+    a3: new Mesh(gpu, cubeData, [0.60, 0.40, 0.90]),
   };
 
-
-  const modelA1 = mat4.multiply(
-    mat4.translate(0.55, -0.67, 0.3),
-    mat4.multiply(mat4.rotateY(-0.25), mat4.scale(0.20, 0.20, 0.20))
-  );
-
-  //const modelA2 = mat4.multiply(
-    //mat4.translate(-0.6, -0.67, 0.5),
-    //mat4.multiply(mat4.rotateY(0.4), mat4.scale(0.20, 0.20, 0.20))
-  //);
-  
-  // --- Part B meshes
+  // --- Part B meshes (one Mesh per node: a shared uniform buffer would make
+  // every draw see the last matrix written)
   const meshes = {
     quay:        new Mesh(gpu, cubeData, [0.42, 0.30, 0.22]),
     post:        new Mesh(gpu, cubeData, [0.28, 0.20, 0.14]),
@@ -51,13 +52,13 @@ a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
     boat:        new Mesh(gpu, cubeData, [0.30, 0.42, 0.55]),
     oar:         new Mesh(gpu, cubeData, [0.55, 0.35, 0.20]),
     orangeCrate: new Mesh(gpu, cubeData, [0.85, 0.45, 0.20]),
-    purpleCrate: new Mesh(gpu, cubeData, [0.55, 0.35, 0.75]),
     blueCrate:   new Mesh(gpu, cubeData, [0.20, 0.65, 0.80]),
   };
   const cameraBody = new Mesh(gpu, cubeData, [1, 1, 1]);
   const frustumLines = new LineMesh(gpu, new Float32Array(0), [0.2, 0.8, 1.0]);
 
-  // --- Tree
+  // --- Tree (9 nodes + Root):
+  // Root → {Quay, MooringPost → Lantern → Flame, Rope, Boat → Oar, OrangeCrate, BlueCrate}
   const root = new SceneNode('Root', mat4.identity());
 
   const crateOrange = new SceneNode('OrangeCrate',
@@ -69,10 +70,6 @@ a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
     mat4.multiply(mat4.translate(-0.28, -0.67, 0.33),
       mat4.multiply(mat4.rotateY(-0.4), mat4.scale(0.25, 0.20, 0.25))));
   root.addChild(crateBlue);
-
-  //const cratePurple = new SceneNode('PurpleCrate',
-  //  mat4.multiply(mat4.translate(0.5, 1.0, 0), mat4.scale(1, 1, 1)));
-  //crateOrange.addChild(cratePurple);
 
   const quay = new SceneNode('Quay',
     mat4.multiply(mat4.translate(-0.15, -0.85, 0.33), mat4.scale(1.2, 0.10, 0.35)));
@@ -106,7 +103,7 @@ a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
       mat4.multiply(mat4.rotateZ(0.35), mat4.scale(0.08, 0.9, 0.08))));
   boat.addChild(oar);
 
-  // --- Debug axis meshes (one set per node)
+  // --- Debug axis meshes (one set of three per node)
   const nodeAxes = {};
   root.traverse((node) => {
     if (node.name !== 'Root') {
@@ -131,7 +128,7 @@ a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
 
   // --- Panel: Part B
   const fb = panel.folder('Part B — Scene graph');
-  fb.note('Tree: Root → {Quay, MooringPost → Lantern → Flame, Rope, Boat → Oar, OrangeCrate → PurpleCrate, BlueCrate}');
+  fb.note('Tree: Root → {Quay, MooringPost → Lantern → Flame, Rope, Boat → Oar, OrangeCrate, BlueCrate}');
   fb.toggle('debug axes', state, 'debugAxes');
   fb.toggle('animate lantern', state, 'animateLantern');
   fb.toggle('animate boat',    state, 'animateBoat');
@@ -141,6 +138,8 @@ a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
   // --- Part D
   const curveRenderer = new CurveRenderer(gpu, painting.aspect);
   const traveler = new Mesh(gpu, cubeData, [1.0, 0.2, 0.2]);
+  // t is the GLOBAL curve parameter in [0,1] over all segments; speed is in
+  // "fractions of the whole curve per second" (not constant world speed).
   const travelerState = { t: 0, playing: true, speed: 0.15 };
 
   // --- Bonus meshes
@@ -154,6 +153,7 @@ a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
   fd.toggle('Catmull–Rom curve', state, 'showCatmull');
   fd.toggle('animate traveler', travelerState, 'playing');
   fd.slider('traveler speed', travelerState, 'speed', 0.02, 0.5, 0.01);
+  const c1Readout = fd.text('');
   fd.button('Export curve JSON', () => {
     downloadJSON(curveToJSON(curveRenderer.segments, 'kabatas'), 'curve.json');
   });
@@ -172,7 +172,7 @@ a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
   }
 
   const nodeMeshes = {
-    OrangeCrate: meshes.orangeCrate, BlueCrate: meshes.blueCrate, //PurpleCrate: meshes.purpleCrate,
+    OrangeCrate: meshes.orangeCrate, BlueCrate: meshes.blueCrate,
     Quay: meshes.quay, MooringPost: meshes.post, Lantern: meshes.lantern, Flame: meshes.flame,
     Rope: meshes.rope, Boat: meshes.boat, Oar: meshes.oar,
   };
@@ -181,6 +181,7 @@ a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
   const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
   const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; };
 
+  /** Wireframe of the main camera's frustum (near rectangle, far rectangle clamped to 6, side edges, eye lines). */
   function updateFrustum(cam, aspect) {
     const e = cam.eye;
     const d = norm(sub(cam.target, e));
@@ -225,7 +226,7 @@ a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
 
       curveRenderer.showCatmull = state.showCatmull;
 
-      // Part B animation: T · animation · S  (animation happens in unscaled space)
+      // Part B animation: T · animation · S
       lantern.local = state.animateLantern
         ? mat4.multiply(lanT, mat4.multiply(mat4.rotateZ(0.35 * Math.sin(time * 2.1)), lanS))
         : mat4.multiply(lanT, lanS);
@@ -252,18 +253,16 @@ a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
         if (travelerState.t > 1) travelerState.t -= 1;
       }
 
+      c1Readout.set('C¹ error: ' + c1Error(curveRenderer.segments).toExponential(2));
+
       leafReadout.set(state.showLeafWorld
         ? 'Leaf node: Oar\n\n' + mat4.format(oar.world)
         : '(leaf readout hidden)');
     },
 
     draw(pass, viewProj, mainCamera, aspect) {
-      // Part A — three objects in front of the painting
-      // (a1 = green crate, a2 = blue crate, a3 = UI-controlled purple crate)
-      //crates.a1.draw(pass, mat4.multiply(viewProj, modelA1), modelA1, renderer);
-      //crates.a2.draw(pass, mat4.multiply(viewProj, modelA2), modelA2, renderer);
+      // Part A — the violet crate A.3 (UI-controlled)
       crates.a3.draw(pass, mat4.multiply(viewProj, this._modelA3), this._modelA3, renderer);
-
 
       // Part B (hull replaces the boat cube when the bonus toggle is on)
       root.traverse((node) => {
@@ -272,7 +271,7 @@ a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
         mesh.draw(pass, mat4.multiply(viewProj, node.world), node.world, renderer);
       });
 
-      // Debug axes
+      // Debug axes: rotation + translation of the world matrix with scale removed
       if (state.debugAxes) {
         root.traverse((node) => {
           if (node.name === 'Root') return;
@@ -300,10 +299,12 @@ a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
       // Part D
       curveRenderer.draw(pass, viewProj, renderer);
 
+      // Traveler: right-handed frame with columns (right, up, forward).
+      // right = k × fwd, up = fwd × right  ⇒  right × up = fwd (det +1, no mirroring).
       const { pos, tan } = curveRenderer.sampleCurve(travelerState.t);
       const fwd = norm(tan);
-      const right = norm(cross(fwd, [0, 0, 1]));
-      const trueUp = cross(right, fwd);
+      const right = norm(cross([0, 0, 1], fwd));
+      const trueUp = cross(fwd, right);
       const travelerRot = new Float32Array([
         right[0], right[1], right[2], 0,
         trueUp[0], trueUp[1], trueUp[2], 0,
@@ -319,7 +320,7 @@ a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
         ribbon.draw(pass, mat4.multiply(viewProj, w), w, renderer);
       }
 
-      // Part C frustum
+      // Part C: main camera's frustum (seen from whichever camera is active)
       if (state.drawFrustum) {
         const camM = mat4.multiply(
           mat4.translate(mainCamera.eye[0], mainCamera.eye[1], mainCamera.eye[2]),
@@ -334,6 +335,10 @@ a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
       state.useSRT = false;
       state.a3.tx = -0.28; state.a3.ty = -0.45; state.a3.tz = 0.33;
       state.a3.ry = 0.5; state.a3.s = 0.25;
+      // Back to the default (C¹) shoreline curve
+      curveRenderer.segments = DEFAULT_SHORELINE_SEGMENTS.map((s) => s.map((p) => [p[0], p[1]]));
+      curveRenderer.update();
+      travelerState.t = 0;
       root.updateWorld();
     },
   };

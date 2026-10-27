@@ -13,7 +13,7 @@ export function createScene({ gpu, renderer, painting, panel }) {
   const state = {
     debugAxes: false,
     useSRT: false,
-    a3: { tx: -0.44, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
+a3: { tx: -0.28, ty: -0.45, tz: 0.33, ry: 0.5, s: 0.25 },
     animateLantern: true,
     animateBoat: true,
     showLeafWorld: true,
@@ -25,14 +25,22 @@ export function createScene({ gpu, renderer, painting, panel }) {
 
   // --- Part A: standalone objects (a1 = static green crate, a3 = slider-controlled)
   const crates = {
-    a1: new Mesh(gpu, cubeData, [0.30, 0.70, 0.35]),
-    a3: new Mesh(gpu, cubeData, [0.60, 0.40, 0.90]),
+    //a1: new Mesh(gpu, cubeData, [0.30, 0.70, 0.35]),  // green
+    //a2: new Mesh(gpu, cubeData, [0.20, 0.65, 0.80]),  // blue
+    a3: new Mesh(gpu, cubeData, [0.60, 0.40, 0.90]),  // purple (UI)
   };
+
+
   const modelA1 = mat4.multiply(
     mat4.translate(0.55, -0.67, 0.3),
     mat4.multiply(mat4.rotateY(-0.25), mat4.scale(0.20, 0.20, 0.20))
   );
 
+  //const modelA2 = mat4.multiply(
+    //mat4.translate(-0.6, -0.67, 0.5),
+    //mat4.multiply(mat4.rotateY(0.4), mat4.scale(0.20, 0.20, 0.20))
+  //);
+  
   // --- Part B meshes
   const meshes = {
     quay:        new Mesh(gpu, cubeData, [0.42, 0.30, 0.22]),
@@ -62,9 +70,9 @@ export function createScene({ gpu, renderer, painting, panel }) {
       mat4.multiply(mat4.rotateY(-0.4), mat4.scale(0.25, 0.20, 0.25))));
   root.addChild(crateBlue);
 
-  const cratePurple = new SceneNode('PurpleCrate',
-    mat4.multiply(mat4.translate(0.5, 1.0, 0), mat4.scale(1, 1, 1)));
-  crateOrange.addChild(cratePurple);
+  //const cratePurple = new SceneNode('PurpleCrate',
+  //  mat4.multiply(mat4.translate(0.5, 1.0, 0), mat4.scale(1, 1, 1)));
+  //crateOrange.addChild(cratePurple);
 
   const quay = new SceneNode('Quay',
     mat4.multiply(mat4.translate(-0.15, -0.85, 0.33), mat4.scale(1.2, 0.10, 0.35)));
@@ -164,7 +172,7 @@ export function createScene({ gpu, renderer, painting, panel }) {
   }
 
   const nodeMeshes = {
-    OrangeCrate: meshes.orangeCrate, BlueCrate: meshes.blueCrate, PurpleCrate: meshes.purpleCrate,
+    OrangeCrate: meshes.orangeCrate, BlueCrate: meshes.blueCrate, //PurpleCrate: meshes.purpleCrate,
     Quay: meshes.quay, MooringPost: meshes.post, Lantern: meshes.lantern, Flame: meshes.flame,
     Rope: meshes.rope, Boat: meshes.boat, Oar: meshes.oar,
   };
@@ -250,8 +258,11 @@ export function createScene({ gpu, renderer, painting, panel }) {
     },
 
     draw(pass, viewProj, mainCamera, aspect) {
-      // Part A
+      // Part A — three objects in front of the painting
+      // (a1 = green crate, a2 = blue crate, a3 = UI-controlled purple crate)
       //crates.a1.draw(pass, mat4.multiply(viewProj, modelA1), modelA1, renderer);
+      //crates.a2.draw(pass, mat4.multiply(viewProj, modelA2), modelA2, renderer);
+      crates.a3.draw(pass, mat4.multiply(viewProj, this._modelA3), this._modelA3, renderer);
 
 
       // Part B (hull replaces the boat cube when the bonus toggle is on)
@@ -321,7 +332,7 @@ export function createScene({ gpu, renderer, painting, panel }) {
 
     reset() {
       state.useSRT = false;
-      state.a3.tx = -0.44; state.a3.ty = -0.45; state.a3.tz = 0.33;
+      state.a3.tx = -0.28; state.a3.ty = -0.45; state.a3.tz = 0.33;
       state.a3.ry = 0.5; state.a3.s = 0.25;
       root.updateWorld();
     },

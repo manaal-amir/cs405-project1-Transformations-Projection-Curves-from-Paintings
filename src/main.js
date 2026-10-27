@@ -17,6 +17,7 @@ import { attachPointer } from './ui/input.js';
 import { PAINTINGS, DEFAULT_PAINTING, paintingURL } from './config.js';
 import * as mat4 from './math/mat4.js';
 import * as vec3 from './math/vec3.js';
+import { moveControlPoint } from './scene/curves.js';
 
 async function main() {
   const canvas = document.getElementById('gfx');
@@ -228,6 +229,7 @@ async function main() {
   window.addEventListener('mousemove', (e) => {
     if (camState.inspection) return;
 
+    // --- Case 1: dragging a control point
     if (scene.dragPoint) {
       const world = screenToPlane(e.clientX, e.clientY);
       if (!world) return;
@@ -241,7 +243,7 @@ async function main() {
       const { seg, pt } = scene.dragPoint;
       scene.curveRenderer.segments[seg][pt] = [u, v];
 
-      // Weld the joint so the piecewise curve stays C⁰ continuous
+      // Weld the joint to keep the piecewise curve C⁰ continuous
       if (pt === 3 && seg < scene.curveRenderer.segments.length - 1) {
         scene.curveRenderer.segments[seg + 1][0] = [u, v];
       } else if (pt === 0 && seg > 0) {
@@ -252,6 +254,7 @@ async function main() {
       return;
     }
 
+    // --- Case 2: dragging the camera
     if (!isDraggingCam) return;
 
     const dx = e.clientX - lastMouseX;
@@ -303,7 +306,7 @@ async function main() {
     const paintingMVP = vp.fallback ? vp.matrix : mat4.multiply(vp.matrix, painting.model);
     renderer.render((pass) => {
       painting.draw(pass, paintingMVP, renderer);
-      scene.draw(pass, vp.matrix, camera, mainVp.matrix); // <-- Pass the camera and its VP matrix
+      scene.draw(pass, vp.matrix, camera, aspect); // <-- Pass the camera and its VP matrix
     });
 
     stats.end(renderer.stats);

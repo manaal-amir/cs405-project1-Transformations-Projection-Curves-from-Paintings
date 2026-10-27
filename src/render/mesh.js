@@ -70,6 +70,12 @@ export class Mesh {
    * @param {Float32Array} model  M (for lighting in world space)
    * @param {import('./renderer.js').Renderer} renderer
    */
+
+    destroy() {
+    this.vertices?.destroy();
+    this.uniforms?.destroy();
+  }
+  
   draw(pass, mvp, model, renderer) {
     this.uniformData.set(mvp, 0);
     this.uniformData.set(model, 16);

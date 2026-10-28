@@ -1,4 +1,4 @@
-# CS405 Project 1 — Feyhaman Duran, *Kabataş Rıhtımı* (1936)
+# CS405 Project 1: Feyhaman Duran, *Kabataş Rıhtımı* (1936)
 
 Interactive WebGPU scene by **Manaal Amir** for CS405 Fall 2026, using the starter code structure but with a full mathematics implementation and 3 bonus extensions.
 
@@ -14,6 +14,16 @@ npm run dev     # opens http://localhost:5173
 npm test        # 52/52 maths tests should pass (1 skipped for B-spline)
 Requires Node 20.19+, and a browser with WebGPU (Chrome/Edge, Safari 26+, Firefox 141+ on Windows).
 ```
+### Important step to see the correct scene
+
+When the app first loads, it opens with the default painting from the starter code (Şeker Ahmed Paşa). The curve and shoreline geometry are calibrated to my chosen painting, so on first load the trace will not match.
+
+To see the project as intended:
+
+1. In the **Painting** dropdown at the top of the panel, select **"Feyhaman Duran — Kabataş Rıhtımı"**.
+2. **Refresh the browser** (Ctrl+Shift+R / Cmd+Shift+R).
+
+The traced shoreline, the curve, and the bonuses will now align with the correct painting. The default control points are calibrated specifically to Kabataş Rıhtımı, so switching to any other painting without refreshing will mis-align the trace.
 
 ## Controls  
 

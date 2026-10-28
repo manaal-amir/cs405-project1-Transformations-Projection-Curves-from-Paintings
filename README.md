@@ -85,13 +85,13 @@ Camera match bonus is activated by the Match Painting Camera button in the Camer
 
 ## File structure
 
-src/
-├── math/        — vec3, mat4, curves, curveExport
-├── scene/       — scene graph, camera, scene, bonus mesh generators, curve export
-├── render/      — GPU, renderer, mesh pipeline, line pipeline, painting quad, shaders
-└── ui/          — control panel, stats, input
-tests/           — Node test files for maths (npm test)
-report/          — screenshots and curve.json for the report
+src/  
+├── math/         — vec3, mat4, curves, curveExport  
+├── scene/        — scene graph, camera, scene, bonus, mesh generators, curve export  
+├── render/       — GPU, renderer, mesh pipeline, line pipeline, painting quad, shaders  
+└── ui/           — control panel, stats, input  
+tests/            — Node test files for maths (npm test)  
+report/           — screenshots and curve.json for the report  
 
 ## Report
 report.pdf covering: painting choice, all derivations (lookAt, perspective, Bézier basis, C¹ condition), screenshots per part, frame-time measurements on Intel UHD Graphics, what went wrong, and AI-use appendix.

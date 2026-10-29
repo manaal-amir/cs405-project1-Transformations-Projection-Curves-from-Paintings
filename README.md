@@ -59,8 +59,7 @@ The panel top shows `frame` time (ms / fps), `cpu` time, `draws` and `vertices` 
 
 ### Bonuses (tickboxes)
 1. **Revolved hull (replaces boat cube)**: surface-of-revolution boat hull
-2. **Swept ribbon (shoreline)**: cyan tessellated ribbon on top of the curve
-3. **Match Painting Camera** (Camera panel): camera-match bonus
+2. **Swept ribbon (shoreline)**: cyan tessellated ribbon on top of the curve  
 
 ### View
 - **reset**: restores camera, animations and curve to their initial state

@@ -78,9 +78,7 @@ async function main() {
   cf.slider('Pitch (φ)', camera, 'phi', 0.1, Math.PI - 0.1, 0.01, updateOrbit);
 
   cf.toggle('Inspection Camera View', camState, 'inspection');
-  // Straight-on view of the painting. (This is NOT a measured match to the painted
-  // perspective — it just resets yaw and pitch to a frontal pose.)
-  cf.button('Frontal view', () => {
+    cf.button('Match Painting Camera', () => {
     camera.radius = DEFAULT_RADIUS;
     camera.theta = 0.0;
     camera.phi = Math.PI / 2;

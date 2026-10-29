@@ -9,7 +9,6 @@ const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
 const unit = (v, fb) => { const l = Math.hypot(...v); return l > 1e-8 ? v.map(x => x/l) : fb; };
 
 // grid[r][c] -> triangles with real per-vertex normals; both faces emitted.
-// `outward(p)` (optional) says which side the normal should point to.
 function gridToMesh(gpu, grid, color, outward) {
   const R = grid.length, C = grid[0].length, out = [];
   const N = grid.map((row, r) => row.map((p, c) => {

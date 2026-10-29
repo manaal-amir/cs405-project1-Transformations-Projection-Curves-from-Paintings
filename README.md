@@ -35,7 +35,7 @@ The panel top shows `frame` time (ms / fps), `cpu` time, `draws` and `vertices` 
 - **projection**: perspective / orthographic
 - **Radius**, **Yaw (θ)**, **Pitch (φ)**: orbit parameters
 - **Inspection Camera View**: dropdown for the fixed inspection camera (e.g. Frontal view)
-- **Draw Frustum**: draws the main camera's frustum in the inspection view
+- **Draw Frustum**: draws the main camera's frustum in the inspection view. Can move it around using the sliders under camera in UI panel  
 - **Match Painting Camera**: snaps to the painting's own perspective (Bonus 3)
 - Readouts: `camera: P · V`, and eye, target, fovY, near, far
 

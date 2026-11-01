@@ -78,7 +78,7 @@ async function main() {
   cf.slider('Pitch (φ)', camera, 'phi', 0.1, Math.PI - 0.1, 0.01, updateOrbit);
 
   cf.toggle('Inspection Camera View', camState, 'inspection');
-    cf.button('Match Painting Camera', () => {
+    cf.button('Frontal View', () => {
     camera.radius = DEFAULT_RADIUS;
     camera.theta = 0.0;
     camera.phi = Math.PI / 2;

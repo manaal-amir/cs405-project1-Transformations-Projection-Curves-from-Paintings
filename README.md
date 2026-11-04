@@ -16,16 +16,6 @@ npm test        # [52 passing, 1 skipped (B-spline: Catmull-Rom used instead)]
 
 Requires Node 20.19+ and a WebGPU-capable browser (Chrome/Edge, Safari 26+, Firefox 141+ on Windows).
 
-### Important: first-time setup
-
-The app opens on the starter painting (Şeker Ahmed Paşa, *Kavunlu Natürmort*). To see my scene:
-
-1. In the **painting** dropdown at the top of the panel, choose **"Feyhaman Duran — Kabataş Rıhtımı (1936)"**.
-2. **Refresh the browser** (Ctrl+Shift+R / Cmd+Shift+R) so the curved line is rescaled to the painting's width.
-3. The curve starts as a generic curvy line. **Drag its yellow control points** so it follows the shoreline in the painting.
-
-Switching paintings without refreshing will leave the curve misaligned.
-
 ## Controls
 
 The panel top shows `frame` time (ms / fps), `cpu` time, `draws` and `vertices` per frame. The bottom line shows the sRGB canvas setting.

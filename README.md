@@ -71,7 +71,8 @@ src/
 └── ui/       control panel, stats, input
 tests/        maths tests (npm test)
 report/       screenshots, curve.json
-report.pdf    final report
+Project1_syedaManaal_report.pdf    final report
+videoDemo_project1.mp4     demo video
 ```
 
 ## Report

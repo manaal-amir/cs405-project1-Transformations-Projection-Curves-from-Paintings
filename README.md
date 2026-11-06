@@ -6,6 +6,7 @@ Interactive WebGPU application by Syeda Manaal Amir (33550), CS405 Introduction 
 
 Feyhaman Duran, *Kabataş Rıhtımı* (1936), Sakıp Sabancı Museum collection. The painting hangs in the scene as a textured quad; the objects, camera and curves are built around it.
 
+
 ## How to run
 
 ```
@@ -14,7 +15,11 @@ npm run dev     # http://localhost:5173
 npm test        # 52 passing, 1 skipped (B-spline: Catmull-Rom is used instead)
 ```
 
-Requires Node 20.19+ and a WebGPU-capable browser (Chrome/Edge, Safari 26+, Firefox 141+ on Windows).
+Requires Node 20.19+ and a WebGPU-capable browser (Chrome/Edge, Safari 26+, Firefox 141+ on Windows).  
+
+## Demo Video  
+
+https://drive.google.com/file/d/12uuzfx1VZUZNs9TS96K1IfAlPQvB5iIX/view?usp=sharing   
 
 ## Controls
 
@@ -72,7 +77,6 @@ src/
 tests/        maths tests (npm test)
 report/       screenshots, curve.json
 Project1_syedaManaal_report.pdf    final report
-videoDemo_project1.mp4     demo video
 ```
 
 ## Report
